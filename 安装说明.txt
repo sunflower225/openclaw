@@ -1,0 +1,87 @@
+OpenClaw 飞书机器人 + Google Antigravity 安装包
+================================================
+
+已为你创建以下文件：
+
+📚 文档文件：
+-----------
+1. README_SETUP_CN.md                 - 总览文档（从这里开始）
+2. FEISHU_SETUP_CN.md                 - 飞书集成完整指南
+3. GOOGLE_ANTIGRAVITY_SETUP_CN.md     - Google Antigravity 配置指南
+4. QUICK_REFERENCE_CN.md              - 快速参考卡片
+
+🔧 脚本文件：
+-----------
+1. start-feishu.sh                    - 飞书机器人启动脚本
+2. setup-antigravity.sh               - Google Antigravity 配置脚本
+
+📋 配置模板：
+-----------
+1. .env.feishu.example                - 环境变量配置示例
+2. openclaw.feishu.json               - OpenClaw 配置模板
+
+快速开始（三步走）：
+==================
+
+方案 A：使用 Google 免费模型（推荐）
+----------------------------------
+1. 配置 Google Antigravity：
+   ./setup-antigravity.sh
+
+2. 配置飞书：
+   pnpm openclaw channels add
+   （选择 Feishu，输入 App ID 和 App Secret）
+
+3. 启动：
+   ./start-feishu.sh
+
+
+方案 B：使用 Anthropic/OpenAI（需要 API Key）
+-------------------------------------------
+1. 设置 API Key：
+   export ANTHROPIC_API_KEY="sk-ant-你的密钥"
+   # 或
+   export OPENAI_API_KEY="sk-你的密钥"
+
+2. 配置飞书：
+   pnpm openclaw channels add
+
+3. 启动：
+   ./start-feishu.sh
+
+
+详细步骤：
+=========
+
+1. 阅读 README_SETUP_CN.md 了解整体流程
+2. 按照 FEISHU_SETUP_CN.md 配置飞书机器人
+3. 按照 GOOGLE_ANTIGRAVITY_SETUP_CN.md 配置免费模型（可选）
+4. 使用 QUICK_REFERENCE_CN.md 作为日常参考
+
+常用命令：
+=========
+
+# Gateway 管理
+pnpm openclaw gateway              # 启动
+pnpm openclaw gateway status       # 状态
+pnpm openclaw gateway restart      # 重启
+pnpm openclaw logs --follow        # 日志
+
+# 模型管理
+pnpm openclaw models list          # 查看模型
+pnpm openclaw models auth list     # 认证状态
+
+# 配对管理
+pnpm openclaw pairing list feishu           # 查看请求
+pnpm openclaw pairing approve feishu <码>  # 批准
+
+获取帮助：
+=========
+
+- 查看日志：pnpm openclaw logs --follow
+- 运行诊断：pnpm openclaw doctor
+- 查看文档：README_SETUP_CN.md
+- GitHub：https://github.com/openclaw/openclaw/issues
+- Discord：https://discord.gg/clawd
+
+祝你使用愉快！🦞

@@ -1,0 +1,27 @@
+{
+  "agent": {
+    "model": "anthropic/claude-opus-4-6"
+  },
+  "channels": {
+    "feishu": {
+      "enabled": true,
+      "dmPolicy": "pairing",
+      "groupPolicy": "open",
+      "streaming": true,
+      "blockStreaming": true,
+      "accounts": {
+        "main": {
+          "appId": "cli_你的应用ID",
+          "appSecret": "你的应用密钥",
+          "botName": "AI 助手"
+        }
+      },
+      "groups": {
+        "_示例_oc_群聊ID": {
+          "requireMention": true,
+          "enabled": true
+        }
+      }
+    }
+  }
+}
