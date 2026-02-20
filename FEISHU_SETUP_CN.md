@@ -93,11 +93,7 @@ export OPENAI_API_KEY="sk-你的密钥"
       "im:message:send_as_bot",
       "im:resource"
     ],
-    "user": [
-      "aily:file:read",
-      "aily:file:write",
-      "im:chat.access_event.bot_p2p_chat:read"
-    ]
+    "user": ["aily:file:read", "aily:file:write", "im:chat.access_event.bot_p2p_chat:read"]
   }
 }
 ```

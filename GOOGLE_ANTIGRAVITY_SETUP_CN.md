@@ -163,10 +163,7 @@ pnpm openclaw models list
 {
   "agent": {
     "model": "google-antigravity/gemini-3-flash",
-    "fallbacks": [
-      "google-antigravity/gemini-3-pro",
-      "google-antigravity/claude-sonnet-4-5"
-    ]
+    "fallbacks": ["google-antigravity/gemini-3-pro", "google-antigravity/claude-sonnet-4-5"]
   }
 }
 ```

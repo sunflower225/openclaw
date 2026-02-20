@@ -2,17 +2,23 @@
   "name": "puter-minimax-proxy",
   "version": "1.0.0",
   "description": "Free unlimited MiniMax API proxy via Puter.com",
-  "main": "puter-proxy.js",
-  "type": "module",
-  "scripts": {
-    "start": "node puter-proxy.js",
-    "dev": "node --watch puter-proxy.js"
-  },
-  "keywords": ["minimax", "puter", "proxy", "free", "ai"],
-  "author": "",
+  "keywords": [
+    "ai",
+    "free",
+    "minimax",
+    "proxy",
+    "puter"
+  ],
   "license": "MIT",
+  "author": "",
+  "type": "module",
+  "main": "puter-proxy.js",
+  "scripts": {
+    "dev": "node --watch puter-proxy.js",
+    "start": "node puter-proxy.js"
+  },
   "dependencies": {
-    "express": "^4.18.2",
-    "@heyputer/puter.js": "latest"
+    "@heyputer/puter.js": "latest",
+    "express": "^4.18.2"
   }
 }

@@ -173,10 +173,7 @@ pnpm openclaw gateway
 {
   "agent": {
     "model": "anthropic/claude-opus-4-6",
-    "fallbacks": [
-      "anthropic/claude-sonnet-4-5",
-      "google-antigravity/gemini-3-flash"
-    ]
+    "fallbacks": ["anthropic/claude-sonnet-4-5", "google-antigravity/gemini-3-flash"]
   },
   "channels": {
     "feishu": {
