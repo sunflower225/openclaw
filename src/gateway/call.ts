@@ -244,6 +244,7 @@ export async function callGateway<T = Record<string, unknown>>(
   return await new Promise<T>((resolve, reject) => {
     let settled = false;
     let ignoreClose = false;
+    let connectError: Error | null = null;
     const stop = (err?: Error, value?: T) => {
       if (settled) {
         return;
@@ -293,7 +294,21 @@ export async function callGateway<T = Record<string, unknown>>(
         }
         ignoreClose = true;
         client.stop();
+        if (connectError) {
+          stop(
+            new Error(
+              `gateway connect failed: ${connectError.message}\n${connectionDetails.message}`,
+            ),
+          );
+          return;
+        }
         stop(new Error(formatCloseError(code, reason)));
+      },
+      onConnectError: (err) => {
+        if (connectError) {
+          return;
+        }
+        connectError = err instanceof Error ? err : new Error(String(err));
       },
     });
 

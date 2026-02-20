@@ -11,8 +11,9 @@ let lastClientOptions: {
   password?: string;
   onHelloOk?: () => void | Promise<void>;
   onClose?: (code: number, reason: string) => void;
+  onConnectError?: (err: Error) => void;
 } | null = null;
-type StartMode = "hello" | "close" | "silent";
+type StartMode = "hello" | "close" | "connectError" | "silent";
 let startMode: StartMode = "hello";
 let closeCode = 1006;
 let closeReason = "";
@@ -51,6 +52,7 @@ vi.mock("./client.js", () => ({
       password?: string;
       onHelloOk?: () => void | Promise<void>;
       onClose?: (code: number, reason: string) => void;
+      onConnectError?: (err: Error) => void;
     }) {
       lastClientOptions = opts;
     }
@@ -62,6 +64,9 @@ vi.mock("./client.js", () => ({
         void lastClientOptions?.onHelloOk?.();
       } else if (startMode === "close") {
         lastClientOptions?.onClose?.(closeCode, closeReason);
+      } else if (startMode === "connectError") {
+        lastClientOptions?.onConnectError?.(new Error("connect EPERM 127.0.0.1:18789"));
+        lastClientOptions?.onClose?.(1006, "");
       }
     }
     stop() {}
@@ -269,6 +274,28 @@ describe("callGateway error details", () => {
     expect(err?.message).toContain("Gateway target: ws://127.0.0.1:18789");
     expect(err?.message).toContain("Source: local loopback");
     expect(err?.message).toContain("Bind: loopback");
+  });
+
+  it("prefers connect errors over generic 1006 close errors", async () => {
+    startMode = "connectError";
+    loadConfig.mockReturnValue({
+      gateway: { mode: "local", bind: "loopback" },
+    });
+    resolveGatewayPort.mockReturnValue(18789);
+    pickPrimaryTailnetIPv4.mockReturnValue(undefined);
+
+    let err: Error | null = null;
+    try {
+      await callGateway({ method: "health" });
+    } catch (caught) {
+      err = caught as Error;
+    }
+
+    expect(err?.message).toContain("gateway connect failed: connect EPERM 127.0.0.1:18789");
+    expect(err?.message).toContain("Gateway target: ws://127.0.0.1:18789");
+    expect(err?.message).toContain("Source: local loopback");
+    expect(err?.message).toContain("Bind: loopback");
+    expect(err?.message).not.toContain("gateway closed (1006");
   });
 
   it("includes connection details on timeout", async () => {
