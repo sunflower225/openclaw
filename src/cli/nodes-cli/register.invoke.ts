@@ -16,7 +16,10 @@ import {
 } from "../../infra/exec-approvals.js";
 import { buildNodeShellCommand } from "../../infra/node-shell.js";
 import { applyPathPrepend } from "../../infra/path-prepend.js";
-import { parsePreparedSystemRunPayload } from "../../infra/system-run-approval-context.js";
+import {
+  buildPreparedSystemRunPayload,
+  parsePreparedSystemRunPayload,
+} from "../../infra/system-run-approval-context.js";
 import { defaultRuntime } from "../../runtime.js";
 import { parseEnvPairs, parseTimeoutMs } from "../nodes-run.js";
 import { getNodesTheme, runNodesCommand } from "./cli-utils.js";
@@ -72,14 +75,20 @@ function resolveExecDefaults(
   };
 }
 
-async function resolveNodePlatform(opts: NodesRpcOpts, nodeId: string): Promise<string | null> {
+async function resolveNodeInfo(
+  opts: NodesRpcOpts,
+  nodeId: string,
+): Promise<{ platform: string | null; commands: string[] }> {
   try {
     const res = await callGatewayCli("node.list", opts, {});
     const nodes = parseNodeList(res);
     const match = nodes.find((node) => node.nodeId === nodeId);
-    return typeof match?.platform === "string" ? match.platform : null;
+    return {
+      platform: typeof match?.platform === "string" ? match.platform : null,
+      commands: Array.isArray(match?.commands) ? match.commands.map(String) : [],
+    };
   } catch {
-    return null;
+    return { platform: null, commands: [] };
   }
 }
 
@@ -121,13 +130,13 @@ async function prepareNodesRunContext(params: {
   const env = parseEnvPairs(params.opts.env);
   const timeoutMs = parseTimeoutMs(params.opts.commandTimeout);
   const invokeTimeout = parseTimeoutMs(params.opts.invokeTimeout);
+  const nodeInfo = await resolveNodeInfo(params.opts, params.nodeId);
 
   let argv = Array.isArray(params.command) ? params.command : [];
   let rawCommand: string | undefined;
   if (params.raw) {
     rawCommand = params.raw;
-    const platform = await resolveNodePlatform(params.opts, params.nodeId);
-    argv = buildNodeShellCommand(rawCommand, platform ?? undefined);
+    argv = buildNodeShellCommand(rawCommand, nodeInfo.platform ?? undefined);
   }
 
   const nodeEnv = env ? { ...env } : undefined;
@@ -135,20 +144,35 @@ async function prepareNodesRunContext(params: {
     applyPathPrepend(nodeEnv, params.execDefaults?.pathPrepend, { requireExisting: true });
   }
 
-  const prepareResponse = (await callGatewayCli("node.invoke", params.opts, {
-    nodeId: params.nodeId,
-    command: "system.run.prepare",
-    params: {
-      command: argv,
-      rawCommand,
-      cwd: params.opts.cwd,
-      agentId: params.agentId,
-    },
-    idempotencyKey: `prepare-${randomIdempotencyKey()}`,
-  })) as { payload?: unknown } | null;
+  const supportsPrepare = nodeInfo.commands.includes("system.run.prepare");
+  const prepared = supportsPrepare
+    ? requirePreparedRunPayload(
+        (
+          (await callGatewayCli("node.invoke", params.opts, {
+            nodeId: params.nodeId,
+            command: "system.run.prepare",
+            params: {
+              command: argv,
+              rawCommand,
+              cwd: params.opts.cwd,
+              agentId: params.agentId,
+            },
+            idempotencyKey: `prepare-${randomIdempotencyKey()}`,
+          })) as { payload?: unknown } | null
+        )?.payload,
+      )
+    : buildPreparedSystemRunPayload({
+        command: argv,
+        rawCommand,
+        cwd: params.opts.cwd,
+        agentId: params.agentId,
+      });
+  if (!prepared) {
+    throw new Error("invalid system.run.prepare response");
+  }
 
   return {
-    prepared: requirePreparedRunPayload(prepareResponse?.payload),
+    prepared,
     nodeEnv,
     timeoutMs,
     invokeTimeout,

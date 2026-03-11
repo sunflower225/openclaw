@@ -16,7 +16,10 @@ import {
 } from "../infra/exec-approvals.js";
 import { detectCommandObfuscation } from "../infra/exec-obfuscation-detect.js";
 import { buildNodeShellCommand } from "../infra/node-shell.js";
-import { parsePreparedSystemRunPayload } from "../infra/system-run-approval-context.js";
+import {
+  buildPreparedSystemRunPayload,
+  parsePreparedSystemRunPayload,
+} from "../infra/system-run-approval-context.js";
 import { logInfo } from "../logger.js";
 import { sendExecApprovalFollowup } from "./bash-tools.exec-approval-followup.js";
 import {
@@ -104,23 +107,37 @@ export async function executeNodeHostCommand(
     );
   }
   const argv = buildNodeShellCommand(params.command, nodeInfo?.platform);
-  const prepareRaw = await callGatewayTool<{ payload?: unknown }>(
-    "node.invoke",
-    { timeoutMs: 15_000 },
-    {
-      nodeId,
-      command: "system.run.prepare",
-      params: {
+  const supportsPrepare = Array.isArray(nodeInfo?.commands)
+    ? nodeInfo.commands.includes("system.run.prepare")
+    : false;
+  const prepared = supportsPrepare
+    ? parsePreparedSystemRunPayload(
+        (
+          await callGatewayTool<{ payload?: unknown }>(
+            "node.invoke",
+            { timeoutMs: 15_000 },
+            {
+              nodeId,
+              command: "system.run.prepare",
+              params: {
+                command: argv,
+                rawCommand: params.command,
+                cwd: params.workdir,
+                agentId: params.agentId,
+                sessionKey: params.sessionKey,
+              },
+              idempotencyKey: crypto.randomUUID(),
+            },
+          )
+        )?.payload,
+      )
+    : buildPreparedSystemRunPayload({
         command: argv,
         rawCommand: params.command,
         cwd: params.workdir,
         agentId: params.agentId,
         sessionKey: params.sessionKey,
-      },
-      idempotencyKey: crypto.randomUUID(),
-    },
-  );
-  const prepared = parsePreparedSystemRunPayload(prepareRaw?.payload);
+      });
   if (!prepared) {
     throw new Error("invalid system.run.prepare response");
   }

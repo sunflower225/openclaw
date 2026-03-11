@@ -90,7 +90,7 @@ describe("createNodesTool screen_record duration guardrails", () => {
     nodeUtilsMocks.listNodes.mockResolvedValue([
       {
         nodeId: "node-1",
-        commands: ["system.run"],
+        commands: ["system.run.prepare", "system.run"],
       },
     ]);
     gatewayMocks.callGatewayTool.mockImplementation(async (_method, _opts, payload) => {
@@ -130,5 +130,40 @@ describe("createNodesTool screen_record duration guardrails", () => {
       agentId: "main",
     });
     expect(prepareCall?.params).not.toHaveProperty("rawCommand");
+  });
+
+  it("falls back to direct system.run when node lacks prepare support", async () => {
+    nodeUtilsMocks.listNodes.mockResolvedValue([
+      {
+        nodeId: "node-1",
+        commands: ["system.run"],
+      },
+    ]);
+    gatewayMocks.callGatewayTool.mockImplementation(async (_method, _opts, payload) => {
+      if (payload?.command === "system.run") {
+        return { payload: { ok: true } };
+      }
+      throw new Error(`unexpected command: ${String(payload?.command)}`);
+    });
+    const tool = createNodesTool();
+
+    await tool.execute("call-1", {
+      action: "run",
+      node: "macbook",
+      command: ["bash", "-lc", "echo hi"],
+    });
+
+    const prepareCall = gatewayMocks.callGatewayTool.mock.calls.find(
+      (call) => call[2]?.command === "system.run.prepare",
+    );
+    expect(prepareCall).toBeFalsy();
+    const runCall = gatewayMocks.callGatewayTool.mock.calls.find(
+      (call) => call[2]?.command === "system.run",
+    )?.[2];
+    expect(runCall?.params).toMatchObject({
+      command: ["bash", "-lc", "echo hi"],
+      rawCommand: 'bash -lc "echo hi"',
+      agentId: "main",
+    });
   });
 });

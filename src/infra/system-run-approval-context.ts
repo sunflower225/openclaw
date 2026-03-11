@@ -3,7 +3,7 @@ import { normalizeSystemRunApprovalPlan } from "./system-run-approval-binding.js
 import { formatExecCommand, resolveSystemRunCommandRequest } from "./system-run-command.js";
 import { normalizeNonEmptyString, normalizeStringArray } from "./system-run-normalize.js";
 
-type PreparedRunPayload = {
+export type PreparedRunPayload = {
   plan: SystemRunApprovalPlan;
 };
 
@@ -77,6 +77,32 @@ export function parsePreparedSystemRunPayload(payload: unknown): PreparedRunPayl
       commandPreview: normalizeNonEmptyString(legacyPlan.commandPreview),
       agentId: normalizeNonEmptyString(legacyPlan.agentId),
       sessionKey: normalizeNonEmptyString(legacyPlan.sessionKey),
+    },
+  };
+}
+
+export function buildPreparedSystemRunPayload(params: {
+  command?: unknown;
+  rawCommand?: unknown;
+  cwd?: unknown;
+  agentId?: unknown;
+  sessionKey?: unknown;
+}): PreparedRunPayload | null {
+  const command = resolveSystemRunCommandRequest({
+    command: params.command,
+    rawCommand: params.rawCommand,
+  });
+  if (!command.ok || command.argv.length === 0 || !command.commandText) {
+    return null;
+  }
+  return {
+    plan: {
+      argv: command.argv,
+      cwd: normalizeNonEmptyString(params.cwd),
+      commandText: command.commandText,
+      commandPreview: normalizeCommandPreview(command.previewText, command.commandText),
+      agentId: normalizeNonEmptyString(params.agentId),
+      sessionKey: normalizeNonEmptyString(params.sessionKey),
     },
   };
 }

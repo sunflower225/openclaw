@@ -16,6 +16,7 @@ type NodeInvokeCall = {
 
 let lastNodeInvokeCall: NodeInvokeCall | null = null;
 let lastApprovalRequestCall: { params?: Record<string, unknown> } | null = null;
+let nodeCommands: string[] = ["system.run.prepare", "system.run"];
 let localExecApprovalsFile: ExecApprovalsFile = { version: 1, agents: {} };
 let nodeExecApprovalsFile: ExecApprovalsFile = {
   version: 1,
@@ -35,6 +36,7 @@ const callGateway = vi.fn(async (opts: NodeInvokeCall) => {
           nodeId: "mac-1",
           displayName: "Mac",
           platform: "macos",
+          commands: nodeCommands,
           caps: ["canvas"],
           connected: true,
           permissions: { screenRecording: true },
@@ -138,6 +140,7 @@ describe("nodes-cli coverage", () => {
     randomIdempotencyKey.mockClear();
     lastNodeInvokeCall = null;
     lastApprovalRequestCall = null;
+    nodeCommands = ["system.run.prepare", "system.run"];
     localExecApprovalsFile = { version: 1, agents: {} };
     nodeExecApprovalsFile = {
       version: 1,
@@ -225,6 +228,36 @@ describe("nodes-cli coverage", () => {
       cwd: null,
       commandText: '/bin/sh -lc "echo hi"',
       commandPreview: "echo hi",
+      agentId: "main",
+      sessionKey: null,
+    });
+  });
+
+  it("falls back to system.run when node lacks prepare support", async () => {
+    nodeCommands = ["system.run"];
+
+    const invoke = await runNodesCommand(["nodes", "run", "--node", "mac-1", "echo", "hi"]);
+
+    expect(invoke).toBeTruthy();
+    expect(invoke?.params?.command).toBe("system.run");
+    expect(invoke?.params?.params).toMatchObject({
+      command: ["echo", "hi"],
+      rawCommand: "echo hi",
+      agentId: "main",
+      approved: true,
+      approvalDecision: "allow-once",
+      runId: expect.any(String),
+    });
+    const prepareCalls = callGateway.mock.calls.filter(
+      ([opts]) => opts?.params?.command === "system.run.prepare",
+    );
+    expect(prepareCalls).toHaveLength(0);
+    const approval = getApprovalRequestCall();
+    expect(approval?.params?.["systemRunPlan"]).toEqual({
+      argv: ["echo", "hi"],
+      cwd: null,
+      commandText: "echo hi",
+      commandPreview: null,
       agentId: "main",
       sessionKey: null,
     });

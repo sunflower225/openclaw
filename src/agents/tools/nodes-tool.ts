@@ -17,7 +17,10 @@ import {
 } from "../../cli/nodes-screen.js";
 import { parseDurationMs } from "../../cli/parse-duration.js";
 import type { OpenClawConfig } from "../../config/config.js";
-import { parsePreparedSystemRunPayload } from "../../infra/system-run-approval-context.js";
+import {
+  buildPreparedSystemRunPayload,
+  parsePreparedSystemRunPayload,
+} from "../../infra/system-run-approval-context.js";
 import { imageMimeFromFormat } from "../../media/mime.js";
 import type { GatewayMessageChannel } from "../../utils/message-channel.js";
 import { resolveSessionAgentId } from "../agent-scope.js";
@@ -642,23 +645,32 @@ export function createNodesTool(options?: {
               typeof params.needsScreenRecording === "boolean"
                 ? params.needsScreenRecording
                 : undefined;
-            const prepareRaw = await callGatewayTool<{ payload?: unknown }>(
-              "node.invoke",
-              gatewayOpts,
-              {
-                nodeId,
-                command: "system.run.prepare",
-                params: {
+            const supportsPrepare = Array.isArray(nodeInfo?.commands)
+              ? nodeInfo.commands.includes("system.run.prepare")
+              : false;
+            const prepared = supportsPrepare
+              ? parsePreparedSystemRunPayload(
+                  (
+                    await callGatewayTool<{ payload?: unknown }>("node.invoke", gatewayOpts, {
+                      nodeId,
+                      command: "system.run.prepare",
+                      params: {
+                        command,
+                        cwd,
+                        agentId,
+                        sessionKey,
+                      },
+                      timeoutMs: invokeTimeoutMs,
+                      idempotencyKey: crypto.randomUUID(),
+                    })
+                  )?.payload,
+                )
+              : buildPreparedSystemRunPayload({
                   command,
                   cwd,
                   agentId,
                   sessionKey,
-                },
-                timeoutMs: invokeTimeoutMs,
-                idempotencyKey: crypto.randomUUID(),
-              },
-            );
-            const prepared = parsePreparedSystemRunPayload(prepareRaw?.payload);
+                });
             if (!prepared) {
               throw new Error("invalid system.run.prepare response");
             }
